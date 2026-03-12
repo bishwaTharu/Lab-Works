@@ -1,0 +1,2 @@
+Original_Accuracy,Tuned_Accuracy,Improvement,Best_Parameters
+0.7823555754590238,0.825347066726377,0.04299149126735324,"{'max_depth': 10, 'min_samples_leaf': 10, 'min_samples_split': 50}"

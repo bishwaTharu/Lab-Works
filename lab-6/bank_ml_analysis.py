@@ -3,12 +3,16 @@ import numpy as np
 import matplotlib.pyplot as plt
 import seaborn as sns
 from sklearn.model_selection import train_test_split
-from sklearn.tree import DecisionTreeClassifier
+from sklearn.tree import DecisionTreeClassifier, plot_tree
 from sklearn.preprocessing import LabelEncoder
 from sklearn.metrics import accuracy_score, confusion_matrix, classification_report
 from sklearn.model_selection import GridSearchCV
 import warnings
+import os
 warnings.filterwarnings('ignore')
+
+# Create assets directory if it doesn't exist
+os.makedirs('assets', exist_ok=True)
 
 # Set style for better visualizations
 plt.style.use('seaborn-v0_8')
@@ -37,8 +41,22 @@ def load_and_explore_data():
     print(df.describe())
     
     print("\nTarget Variable Distribution:")
-    print(df['deposit'].value_counts())
+    target_counts = df['deposit'].value_counts()
+    print(target_counts)
     print(f"Percentage distribution:\n{df['deposit'].value_counts(normalize=True) * 100}")
+    
+    # Save target distribution plot
+    plt.figure(figsize=(10, 6))
+    target_counts.plot(kind='bar', color=['skyblue', 'lightcoral'])
+    plt.title('Target Variable Distribution (Deposit)', fontsize=14, fontweight='bold')
+    plt.xlabel('Deposit', fontsize=12)
+    plt.ylabel('Count', fontsize=12)
+    plt.xticks(rotation=0)
+    for i, count in enumerate(target_counts):
+        plt.text(i, count + 50, str(count), ha='center', va='bottom', fontweight='bold')
+    plt.tight_layout()
+    plt.savefig('assets/target_distribution.png', dpi=300, bbox_inches='tight')
+    plt.show()
     
     return df
 
@@ -133,6 +151,15 @@ def train_decision_tree(X_train, y_train):
     print(f"Tree depth: {dt_classifier.get_depth()}")
     print(f"Number of leaves: {dt_classifier.get_n_leaves()}")
     
+    # Save decision tree visualization
+    plt.figure(figsize=(20, 15))
+    plot_tree(dt_classifier, feature_names=X_train.columns, 
+              class_names=['no', 'yes'], filled=True, rounded=True,
+              max_depth=3, fontsize=10)
+    plt.title('Decision Tree Visualization (First 3 Levels)', fontsize=16, fontweight='bold')
+    plt.savefig('assets/decision_tree.png', dpi=300, bbox_inches='tight')
+    plt.show()
+    
     return dt_classifier
 
 def make_predictions_and_evaluate(model, X_test, y_test, target_encoder):
@@ -167,12 +194,16 @@ def make_predictions_and_evaluate(model, X_test, y_test, target_encoder):
     sns.heatmap(cm, annot=True, fmt='d', cmap='Blues', 
                 xticklabels=target_encoder.classes_,
                 yticklabels=target_encoder.classes_)
-    plt.title('Confusion Matrix')
-    plt.xlabel('Predicted')
-    plt.ylabel('Actual')
+    plt.title('Confusion Matrix', fontsize=14, fontweight='bold')
+    plt.xlabel('Predicted', fontsize=12)
+    plt.ylabel('Actual', fontsize=12)
     plt.tight_layout()
-    plt.savefig('confusion_matrix.png', dpi=300, bbox_inches='tight')
+    plt.savefig('assets/confusion_matrix.png', dpi=300, bbox_inches='tight')
     plt.show()
+    
+    # Save prediction comparison table
+    comparison_df.to_csv('assets/prediction_comparison.csv', index=False)
+    print("\nPrediction comparison table saved to 'assets/prediction_comparison.csv'")
     
     # Detailed classification report
     print("\nClassification Report:")
@@ -207,8 +238,12 @@ def analyze_feature_importance(model, X_train):
     plt.xlabel('Importance Score', fontsize=12)
     plt.ylabel('Features', fontsize=12)
     plt.tight_layout()
-    plt.savefig('feature_importance.png', dpi=300, bbox_inches='tight')
+    plt.savefig('assets/feature_importance.png', dpi=300, bbox_inches='tight')
     plt.show()
+    
+    # Save feature importance data
+    importance_df.to_csv('assets/feature_importance.csv', index=False)
+    print("\nFeature importance data saved to 'assets/feature_importance.csv'")
     
     return importance_df
 
@@ -272,14 +307,49 @@ def compare_models(original_accuracy, tuned_accuracy, best_params):
         print("✗ Hyperparameter tuning did not improve the model performance.")
     
     print(f"\nBest Hyperparameters: {best_params}")
+    
+    # Create and save model comparison plot
+    models = ['Original Model', 'Tuned Model']
+    accuracies = [original_accuracy * 100, tuned_accuracy * 100]
+    
+    plt.figure(figsize=(10, 6))
+    bars = plt.bar(models, accuracies, color=['lightblue', 'lightgreen'])
+    plt.title('Model Comparison: Accuracy Before vs After Tuning', fontsize=14, fontweight='bold')
+    plt.ylabel('Accuracy (%)', fontsize=12)
+    plt.ylim(0, 100)
+    
+    # Add value labels on bars
+    for bar, acc in zip(bars, accuracies):
+        plt.text(bar.get_x() + bar.get_width()/2, bar.get_height() + 1, 
+                f'{acc:.2f}%', ha='center', va='bottom', fontweight='bold')
+    
+    plt.tight_layout()
+    plt.savefig('assets/model_comparison.png', dpi=300, bbox_inches='tight')
+    plt.show()
+    
+    # Save comparison results
+    comparison_results = {
+        'Original_Accuracy': original_accuracy,
+        'Tuned_Accuracy': tuned_accuracy,
+        'Improvement': improvement,
+        'Best_Parameters': str(best_params)
+    }
+    
+    comparison_df = pd.DataFrame([comparison_results])
+    comparison_df.to_csv('assets/model_comparison_results.csv', index=False)
+    print("\nModel comparison results saved to 'assets/model_comparison_results.csv'")
 
 def main():
     """Main function to execute all tasks"""
     print("BANK MARKETING DATASET - MACHINE LEARNING ANALYSIS")
     print("=" * 60)
+    
+    # Task i: Data Exploration and Preprocessing
     df = load_and_explore_data()
     df = check_missing_values(df)
     df_encoded, label_encoders, target_encoder = encode_categorical_features(df)
+    
+    # Task ii: Train-Test Split and Decision Tree Model
     X_train, X_test, y_train, y_test = split_data(df_encoded)
     dt_model = train_decision_tree(X_train, y_train)
     
@@ -302,9 +372,15 @@ def main():
     print("\n" + "=" * 60)
     print("ANALYSIS COMPLETE!")
     print("=" * 60)
-    print("Files generated:")
-    print("- confusion_matrix.png: Confusion matrix visualization")
-    print("- feature_importance.png: Feature importance plot")
+    print("Files generated in 'assets' folder:")
+    print("- target_distribution.png: Target variable distribution plot")
+    print("- decision_tree.png: Decision tree visualization")
+    print("- confusion_matrix.png: Confusion matrix heatmap")
+    print("- feature_importance.png: Feature importance bar chart")
+    print("- model_comparison.png: Model accuracy comparison chart")
+    print("- prediction_comparison.csv: Actual vs predicted values")
+    print("- feature_importance.csv: Feature importance rankings")
+    print("- model_comparison_results.csv: Model comparison metrics")
 
 if __name__ == "__main__":
     main()
